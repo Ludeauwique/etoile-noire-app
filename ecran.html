@@ -55,7 +55,7 @@ h2+.card{margin-top:0}
 .more{align-self:center;height:44px;padding:0 16px;margin:0 0 -12px;color:var(--mute);font-weight:500}
 .line{padding:14px 20px 10px}.line svg{display:block;width:100%;overflow:visible}.line text{font:400 13px Hanken,sans-serif;fill:var(--mute)}
 .ev{display:grid;grid-template-columns:56px 1fr auto;align-items:center;padding:10px 0;line-height:1.3}
-.ev+.ev,.row+.row,.set+.set,.game+.game{border-top:1px solid var(--rule)}
+.ev+.ev,.row+.row,.row+.set,.set+.row,.set+.set,.game+.game{border-top:1px solid var(--rule)}
 .ev time{color:var(--mute);font-variant-numeric:tabular-nums}.ev b{font-weight:600}.ev small{display:block;font-size:14px;color:var(--mute)}
 .pill{font-weight:600;border-radius:14px;padding:3px 12px;white-space:nowrap}.pill.l{background:var(--soft)}
 .seg{display:flex;gap:8px;flex-wrap:wrap;padding:14px 12px 0}
@@ -106,6 +106,8 @@ td.tl button>span:last-child{line-height:1.2}
 .bet .sc{grid-template-columns:108px 1fr 108px;row-gap:14px;justify-items:center}.bet .num{height:94px;display:grid;place-items:center}
 .bet .st{white-space:normal;text-align:center;display:block;line-height:1.3}
 .step{display:flex;gap:8px}.step button{width:50px;height:50px;border-radius:50%;background:#2A2D32;display:grid;place-items:center;font-size:27px;line-height:1}.step button:disabled{opacity:.35}
+.field{padding:0}.field input,.field textarea,.brut{display:block;width:100%;font:inherit;color:inherit;background:none;border:0;padding:15px 20px;border-radius:26px;resize:none}.field input::placeholder,.field textarea::placeholder{color:var(--mute);opacity:1}.field :focus-visible{outline:3px solid var(--club);outline-offset:-3px}
+.brut{background:var(--card);color:var(--ink);margin-top:10px;font-size:13px}.hit{min-height:44px;padding:0 4px}
 /* Page de chargement */
 .splash{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;transition:opacity .24s}.splash.out{opacity:0;pointer-events:none}
 .splash .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;width:100%;padding:0 48px}
@@ -319,7 +321,30 @@ const Hk = (() => {
   /* Change le score d'une équipe ; 0 – 0 revient à parier sur le vainqueur seul */
   function betStep(b, side, d) { const s = b.s ? [...b.s] : [0, 0], i = side === 'h' ? 0 : 1; s[i] = Math.min(15, Math.max(0, s[i] + d)); b.s = s[0] || s[1] ? s : null; b.w = winner(b.s) || b.w || side; return b; }
   function betPick(b, side) { b.w = side; if (winner(b.s) && winner(b.s) !== side) b.s = [b.s[1], b.s[0]]; return b; }
-  return { winner, betPts, betStep, betPick, TEAM, epoch, fmt, season, nice, match, list, round, result, record, form, streak, standings, digest, period, status, box, slim, cumulate, lastName };
+  /* --- Paris échangés par message : EN1-…-FIN, en majuscules et chiffres pour traverser toutes les messageries --- */
+  const AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const b32 = u => { let o = '', v = 0, n = 0; u.forEach(x => { v = (v << 8) | x; n += 8; while (n >= 5) { o += AZ[(v >>> (n - 5)) & 31]; n -= 5; } v &= 255; }); return n ? o + AZ[(v << (5 - n)) & 31] : o; };
+  const un32 = s => { const o = []; let v = 0, n = 0; for (const c of s) { v = (v << 5) | AZ.indexOf(c); n += 5; if (n >= 8) { o.push((v >>> (n - 8)) & 255); n -= 8; } v &= 255; } return new Uint8Array(o); };
+  const crc = s => { let h = 5381; for (const c of s) h = (h * 33 + c.codePointAt(0)) % 1679616; return h.toString(36).padStart(4, '0'); };
+  const cleanName = s => String(s || '').replace(/[~\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().split(/(?:)/u).slice(0, 16).join('');
+  const packBets = p => p.map(b => b.id.toString(36).padStart(4, '0') + b.w + (winner(b.s) ? b.s[0].toString(36) + b.s[1].toString(36) : '--')).join('');
+  function pack({ id, nom, t, p }) { const s = [id, Math.floor(t / 1000).toString(36), cleanName(nom), packBets(p)].join('~'); return 'EN1-' + b32(new TextEncoder().encode(crc(s) + '~' + s)) + '-FIN'; }
+  /* Renvoie la liste des codes valables d'un texte collé, et le nombre de codes abîmés */
+  function unpack(txt) {
+    const t = String(txt || '').toUpperCase(), out = []; let bad = 0;
+    const found = t.match(/EN1-[A-Z2-7\s]+-FIN/g) || [];
+    found.forEach(x => {
+      try {
+        const s = new TextDecoder('utf-8', { fatal: true }).decode(un32(x.slice(4, -4).replace(/\s/g, ''))), k = s.indexOf('~'), body = s.slice(k + 1), [id, sec, nom, bets] = body.split('~');
+        if (crc(body) !== s.slice(0, k) || !/^[a-z0-9]{6}$/.test(id) || !cleanName(nom) || bets.length % 7 || bets.length > 1400) throw 0;
+        const p = {}; for (const [, m, w, a, b] of bets.matchAll(/([0-9a-z]{4})([ha])([0-9a-f-])([0-9a-f-])/g)) { const sc = a === '-' ? null : [parseInt(a, 36), parseInt(b, 36)]; p[parseInt(m, 36)] = { w, s: sc && winner(sc) === w ? sc : null }; }
+        if (Object.keys(p).length * 7 !== bets.length) throw 0;
+        out.push({ id, nom: cleanName(nom), t: parseInt(sec, 36) * 1000, p });
+      } catch (e) { bad++; }
+    });
+    return { out, bad: bad + (!found.length && /EN1-/.test(t) ? 1 : 0) };
+  }
+  return { pack, unpack, packBets, cleanName, winner, betPts, betStep, betPick, TEAM, epoch, fmt, season, nice, match, list, round, result, record, form, streak, standings, digest, period, status, box, slim, cumulate, lastName };
 })();
 if (typeof module !== 'undefined') module.exports = Hk;
 </script><script>/* Fiches de l'effectif 2026-2027 de Strasbourg. Relevé le 30/12/2026 : EliteProspects (tailles, poids, naissance, matchs), Hockey Hebdo (parcours).
@@ -528,7 +553,56 @@ function betNow(b, m) {
   const p = Hk.betPts(b); if (p !== null) return points(p); if (canBet(m)) return 'Modifier'; if (m.st === 'reporte') return 'Match reporté'; if (m.st !== 'direct') return 'En attente';
   const p2 = Hk.betPts({ ...b, r: [m.sh, m.sa] }); return p2 === 3 ? 'Score exact pour l’instant' : p2 ? 'Gagnant pour l’instant' : m.sh === m.sa ? 'Égalité pour l’instant' : 'Perdant pour l’instant';
 }
-const betLine = m => { const b = bets()[m.id]; return b ? `<div class="card"><button class="set" data-act="tab" data-k="pari"><span>Votre pari<small>${esc(cap(betText(b)))}</small></span><span>${betNow(b, m)}</span></button></div>` : ''; };
+const betLine = m => { const b = bets()[m.id], f = palBets(m); return b || f ? `<div class="card">${b ? `<button class="set" data-act="tab" data-k="pari"><span>Votre pari<small>${esc(cap(betText(b)))}</small></span><span>${betNow(b, m)}</span></button>` : ''}${f}</div>` : ''; };
+
+/* --- Paris des proches, reçus par message --- */
+const pals = () => S.set.amis = S.set.amis || {};
+const palList = () => Object.entries(pals()).map(([id, a]) => ({ id, ...a })).sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
+const me = () => S.set.moi = S.set.moi || { id: [...crypto.getRandomValues(new Uint8Array(6))].map(x => (x % 36).toString(36)).join(''), nom: '' };
+const myBets = () => Object.values(bets()).filter(b => Hk.season(b.t) === Hk.season(now())).sort((a, b) => a.t - b.t);
+const asBet = (v, m) => ({ ...v, h: m.h, a: m.a, r: m.st === 'fini' ? [m.sh, m.sa] : null });
+/* Le pari d'un proche reste caché tant que le match n'a pas commencé */
+function palBets(m, all) {
+  return palList().filter(a => all || a.p[m.id]).map(a => { const v = a.p[m.id], b = v && asBet(v, m), hid = canBet(m) || m.st === 'reporte'; return `<div class="set"><span>Pari ${esc(de(a.nom))}<small>${!v ? 'Pas encore reçu' : hid ? 'Reçu, caché jusqu’au début du match' : esc(cap(betText(b)))}</small></span><span>${v && !hid ? betNow(b, m) : ''}</span></div>`; }).join('');
+}
+function ranking() {
+  const done = S.team.filter(m => m.st === 'fini'), row = (nom, p, moi) => { const l = done.filter(m => p[m.id]).map(m => Hk.betPts(asBet(p[m.id], m))); return { nom, moi, pts: sum(l), n: l.length, ok: l.filter(x => x).length, ex: l.filter(x => x === 3).length }; };
+  return [row('Vous', bets(), 1), ...palList().map(a => row(a.nom, a.p))].sort((x, y) => y.pts - x.pts || y.ex - x.ex || x.n - y.n);
+}
+function rankCard() {
+  const l = ranking(); let pos = 0; return `<div class="card">${l.map((r, i) => { if (!i || r.pts !== l[i - 1].pts || r.ex !== l[i - 1].ex) pos = i + 1; return `<div class="set"><span>${nth(pos)} ${r.moi ? '<b>Vous</b>' : esc(r.nom)}<small>${r.n ? `${r.ok} sur ${r.n} bon${r.ok > 1 ? 's' : ''} vainqueur${r.ok > 1 ? 's' : ''}, ${pls(r.ex, 'score')} exact${r.ex > 1 ? 's' : ''}` : 'Aucun pari terminé'}</small></span><b>${pls(r.pts, 'point')}</b></div>`; }).join('')}</div>`;
+}
+const toSend = () => { const p = Hk.packBets(myBets()); return !!p && (S.set.moi || {}).env !== p; };
+function palsCard(m) {
+  const l = palList(); if (!l.length) return `<h2>Avec vos proches</h2><button class="btn" data-act="amis" style="margin-top:0">Comparer nos paris</button>`;
+  return `<h2>Classement</h2>${rankCard()}${m ? `<h2>Paris reçus pour ce match</h2><div class="card">${palBets(m, true)}</div>` : ''}<button class="btn" data-act="amis">Comparer nos paris</button>${toSend() ? '<p class="note">Vos paris ont changé depuis votre dernier envoi.</p>' : ''}`;
+}
+const sendHint = () => !myBets().length ? 'Faites d’abord un pari dans l’onglet Pari.' : !Hk.cleanName(me().nom) ? 'Choisissez d’abord un pseudo.' : 'Collez-le ensuite dans WhatsApp ou un SMS, avant le début du match.';
+function vPals() {
+  const c = me(), l = palList(), n = myBets().length, ok = !!Hk.cleanName(c.nom);
+  return `<h2>Votre pseudo</h2><div class="card field"><input id="nom" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Pseudo" aria-label="Votre pseudo" value="${esc(c.nom)}"></div>
+  <h2>Envoyer vos paris</h2><button class="btn main" id="copier" data-act="copier" style="margin-top:0" ${ok && n ? '' : 'disabled'}>Copier mon message</button><p class="note" id="copie" role="status">${S.copie || sendHint()}</p>
+  <h2>Recevoir les paris d’un proche</h2><div class="card field"><textarea id="recu" rows="2" autocomplete="off" spellcheck="false" placeholder="Collez ici son message entier" aria-label="Message reçu"></textarea></div><p class="note" id="recuInfo" role="status">${S.recu || 'Il est lu dès que vous le collez. Ses paris restent cachés jusqu’au début de chaque match.'}</p>
+  ${l.length ? `<h2>Classement</h2>${rankCard()}<h2>Vos proches</h2><div class="card">${l.map(a => `<div class="set"><span>${esc(a.nom)}<small>Message du ${Hk.fmt.dayLong(a.t)}, ${Hk.fmt.hour(a.t)}</small></span><button class="koc hit" data-act="oublier" data-id="${a.id}">${S.sur === a.id ? 'Confirmer' : 'Retirer'}</button></div>`).join('')}</div>` : ''}
+  <p class="note">Un message contient tous vos paris de la saison : si l’un se perd, le suivant suffit. Rien n’est enregistré en ligne.</p>`;
+}
+function copyText(t) {
+  const a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.append(a); a.select(); a.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } a.remove(); return ok;
+}
+function sendBets() {
+  const c = me(), p = myBets(); if (!Hk.cleanName(c.nom) || !p.length) return;
+  const n = p.filter(b => !b.r).length, msg = `🏒 Paris Étoile Noire ${de(Hk.cleanName(c.nom))}${n ? ` (${n} en attente)` : ''}\nCopie tout ce message et colle-le dans l’application : onglet Pari, puis « Comparer nos paris ».\n\n${Hk.pack({ id: c.id, nom: c.nom, t: now(), p })}`;
+  const ok = copyText(msg); if (ok) c.env = Hk.packBets(p); saveBets();
+  S.copie = ok ? '<span class="okc">Message copié.</span> Collez-le dans WhatsApp ou un SMS.' : 'La copie automatique est refusée par le téléphone. Appuyez longuement sur le texte, puis « Tout sélectionner » et « Copier ».<textarea class="brut" readonly rows="4" aria-label="Message à copier">' + esc(msg) + '</textarea>';
+  render(true);
+}
+function receive(txt) {
+  const { out, bad } = Hk.unpack(txt), ok = [], old = []; let self = 0;
+  out.forEach(o => { if (o.id === me().id) self++; else if (pals()[o.id] && pals()[o.id].t > o.t) old.push(o.nom); else { pals()[o.id] = { nom: o.nom, t: o.t, p: o.p }; ok.push(o.nom); } });
+  if (ok.length) saveBets(); const u = l => esc([...new Set(l)].join(', '));
+  S.recu = ok.length ? `<span class="okc">Paris reçus : ${u(ok)}.</span>` : old.length ? `Vous avez déjà des paris plus récents : ${u(old)}.` : self ? 'C’est votre propre message. Collez celui de votre proche.' : bad ? '<span class="koc">Ce message est incomplet.</span> Recopiez-le en entier, du début jusqu’à « FIN ».' : '<span class="koc">Aucun pari dans ce texte.</span> Copiez le message entier envoyé par l’application.';
+  if (document.activeElement) document.activeElement.blur(); render(true);
+}
 
 /* Tableau réduit, visible quand on fait défiler */
 function mini(m, d) {
@@ -642,16 +716,17 @@ function betRow(b, m) {
   return `<button class="row" data-act="match" data-id="${b.id}"><span class="d">${Hk.fmt.day(b.t).split(' ')[1]}</span>${logo(o, 34)}<span><b>${esc(o.nom)}</b><small>Pari : ${b.w === k ? 'victoire' : 'défaite'} ${betScore(b, k).replace(/ /g, ' ')}</small></span><span class="r">${sc ? (b.r ? `<span class="pill ${Hk.winner(b.r) === k ? 'y' : 'l'}">${sc}</span>` : `<b class="live">${sc}</b>`) : ''}<small class="${p ? 'okc' : ''}">${b.r ? points(p) : betNow(b, m || { st: '' })}</small></span></button>`;
 }
 function tPari() {
-  const id = US(), l = S.team.filter(canBet), m = l.find(x => x.id === S.pari) || l[0], all = Object.values(bets()), done = all.filter(b => b.r).sort((x, y) => y.t - x.t), run = all.filter(b => { const x = byId(b.id); return x && x.st !== 'reporte' && !canBet(x) && now() < b.t + 36 * 3600e3; });
+  const id = US(), l = S.team.filter(canBet), m = l.find(x => x.id === S.pari) || l[0], all = Object.values(bets()), done = all.filter(b => b.r).sort((x, y) => y.t - x.t), run = S.team.filter(x => x.t && x.st !== 'reporte' && !canBet(x) && now() < x.t + 36 * 3600e3 && (bets()[x.id] || palList().some(a => a.p[x.id])));
   let s = top_(m ? `${m === l[0] ? 'Prochain match' : 'Match'} <span data-in="${m.t}">${when(m.t)}</span>` : 'Pari');
-  if (run.length) s += `<h2>${run.some(b => !b.r) ? 'Pari en cours' : 'Dernier pari'}</h2><div class="card">${run.map(b => betRow(b, byId(b.id))).join('')}</div>`;
+  if (run.length) s += `<h2>${run.some(x => x.st !== 'fini') ? 'Pari en cours' : 'Dernier pari'}</h2><div class="card">${run.map(x => (bets()[x.id] ? betRow(bets()[x.id], x) : rowMatch(x)) + palBets(x)).join('')}</div>`;
   if (m) {
     const b = bets()[m.id], tie = b && b.s && !Hk.winner(b.s), home = m.h.id === id, o = home ? m.a : m.h;
     s += say(b ? 'Votre pari : ' + esc(betText(b)) : 'Qui va gagner ?', `${home ? `Strasbourg reçoit ${esc(o.nom)}` : `Strasbourg joue ${esc(chez(o.nom))}`}<br>${cap(Hk.fmt.dayLong(m.t))}, ${Hk.fmt.hour(m.t)}`) + betBoard(m, b);
     s += b ? `<p class="note">${tie ? 'Vainqueur enregistré. Le score comptera quand une équipe sera devant.' : 'Pari enregistré. Vous pouvez le changer jusqu’au début du match.'}</p><button class="btn" data-act="pariNon" data-id="${m.id}">Retirer ce pari</button>` : '<p class="note">Touchez l’équipe que vous voyez gagner. Bon vainqueur : 1 point. Score exact : 3 points.</p>';
+    s += palsCard(m);
     const next = l.filter(x => x !== m), n = S.pariAll ? next.length : 3;
     if (next.length) s += `<h2>Autres matchs</h2><div class="card">${next.slice(0, n).map(x => { const h = x.h.id === id, o2 = h ? x.a : x.h, v = bets()[x.id], k = h ? 'h' : 'a'; return `<button class="row" data-act="pariSel" data-id="${x.id}"><span class="d">${Hk.fmt.day(x.t).split(' ')[1]}</span>${logo(o2, 34)}<span><b>${esc(o2.nom)}</b><small>${Hk.fmt.month(x.t).split(' ')[0]}, ${h ? 'domicile' : 'extérieur'}</small></span><span class="r">${v ? `<span class="pill ${v.w === k ? 'y' : 'l'}">${betScore(v, k) || (v.w === k ? 'Victoire' : 'Défaite')}</span>` : 'Parier'}</span></button>`; }).join('')}</div>${next.length > 3 ? `<button class="btn" data-act="pariTous">${S.pariAll ? 'Masquer les matchs suivants' : 'Voir les ' + (next.length - 3) + ' matchs suivants'}</button>` : ''}`;
-  } else s += say('Aucun match à venir', 'Les paris rouvriront dès que la FFHG publiera de nouvelles dates.');
+  } else s += say('Aucun match à venir', 'Les paris rouvriront dès que la FFHG publiera de nouvelles dates.') + palsCard();
   if (done.length) {
     const pt = done.map(Hk.betPts), box = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
     s += `<h2>Votre bilan</h2><div class="card quad">${box(sum(pt), sum(pt) > 1 ? 'Points' : 'Point')}${box(pt.filter(x => x).length + ' sur ' + pt.length, 'Bon vainqueur')}${box(pt.filter(x => x === 3).length, 'Score exact')}</div>`; let mo = '';
@@ -792,8 +867,9 @@ function render(keep) {
   const p = S.stack[S.stack.length - 1]; let el = $('.page');
   if (!p) { if (el) el.remove(); return; }
   const same = el && keep && el.dataset.id === p.k + p.id, y = same ? el.querySelector('.in').scrollTop : 0, sx = same ? [...el.querySelectorAll('.scroll')].map(x => x.scrollLeft) : []; if (!el) { el = document.createElement('div'); el.className = 'page'; document.body.append(el); }
+  if (same && document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea')) return; // ne pas interrompre une saisie
   el.dataset.id = p.k + p.id; const mm = p.k === 'match' && byId(p.id), d = mm && S.live[mm.id];
-  el.innerHTML = `<div class="top"><button class="ico" data-act="back" aria-label="Retour">${ico('back')}</button><b>${p.k === 'set' ? 'Réglages' : p.k === 'team' ? 'Fiche équipe' : p.k === 'player' ? 'Fiche joueur' : d && d.live ? 'En direct' : 'Match'}</b></div><div class="in">${p.k === 'set' ? vSettings() : p.k === 'team' ? vTeam(p.id) : p.k === 'player' ? vPlayer(p.id, p.team) : mm ? vMatch(mm, true) : '<div class="card empty">Match introuvable.</div>'}</div>`;
+  el.innerHTML = `<div class="top"><button class="ico" data-act="back" aria-label="Retour">${ico('back')}</button><b>${p.k === 'set' ? 'Réglages' : p.k === 'amis' ? 'Comparer nos paris' : p.k === 'team' ? 'Fiche équipe' : p.k === 'player' ? 'Fiche joueur' : d && d.live ? 'En direct' : 'Match'}</b></div><div class="in">${p.k === 'set' ? vSettings() : p.k === 'amis' ? vPals() : p.k === 'team' ? vTeam(p.id) : p.k === 'player' ? vPlayer(p.id, p.team) : mm ? vMatch(mm, true) : '<div class="card empty">Match introuvable.</div>'}</div>`;
   const inn = el.querySelector('.in'); inn.scrollTop = y; inn.querySelectorAll('.scroll').forEach((x, i) => { if (sx[i]) x.scrollLeft = sx[i]; }); shade(inn);
 }
 function push(k, id, team) { S.stack.push({ k, id, team }); render(); if (k === 'match') openMatch(id); if (k === 'team') loadSheets(id); if (k === 'player' && S.all.some(m => m.h.id === team || m.a.id === team)) loadSheets(team); }
@@ -811,7 +887,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const { act, k, id } = b.dataset;
   const A = {
     tab() { S.tab = k; S.stack = []; render(); if (k === 'joueurs' && US()) loadSheets(US()); if (k === 'd1') loadRank().catch(() => { }); if (k === 'match' || k === 'pari') tick(true); },
-    pariWin() { changeBet(+id, b2 => Hk.betPick(b2, k)); }, pariPt() { changeBet(+id, b2 => Hk.betStep(b2, k, +b.dataset.d)); }, pariNon() { changeBet(+id, () => null); }, pariSel() { S.pari = +id; render(); }, pariTous() { S.pariAll = !S.pariAll; render(true); },
+    pariWin() { changeBet(+id, b2 => Hk.betPick(b2, k)); }, pariPt() { changeBet(+id, b2 => Hk.betStep(b2, k, +b.dataset.d)); }, pariNon() { changeBet(+id, () => null); }, pariSel() { S.pari = +id; render(); }, amis() { S.copie = S.recu = S.sur = ''; push('amis', 0); }, copier() { sendBets(); }, oublier() { if (S.sur !== id) { S.sur = id; return render(true); } S.sur = ''; delete pals()[id]; saveBets(); render(true); }, pariTous() { S.pariAll = !S.pariAll; render(true); },
     settings() { push('set', 0); }, back() { window.__back(); }, match() { push('match', +id); }, team() { +id && push('team', +id); },
     filt() { S.filt = k; render(true); }, jou() { S.jou = k; render(true); }, player() { push('player', +id, +b.dataset.t); }, majGo() { b.disabled = true; N.installUpdate(); }, majVoir() { S.maj = 'Vérification…'; render(true); N.checkUpdate(); }, theme() { S.set.theme = k; N.saveSettings(JSON.stringify(S.set)); theme(); render(true); }, past() { S.past = !S.past; render(true); }, more() { S.more = !S.more; render(true); }, ev() { S.ev = k; render(true); }, side() { S.side[b.dataset.m] = k; render(true); }, d1() { S.d1 = k; render(); if (k === 'res') loadRound().then(() => render(true)).catch(() => { }); },
     round() { S.round = +k; render(); loadRound().then(() => render(true)).catch(() => { }); }, sort() { S.sort[b.dataset.t] = k; render(true); }, sheets() { S.load['e' + id] = ''; loadSheets(+id); render(true); },
@@ -822,6 +898,15 @@ document.addEventListener('click', e => {
   };
   A[act] && A[act]();
 });
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'nom') { me().nom = e.target.value; saveBets(); const b = $('#copier'); if (b) b.disabled = !Hk.cleanName(me().nom) || !myBets().length; S.copie = ''; const h = $('#copie'); if (h) h.textContent = sendHint(); }
+  if (e.target.id === 'recu' && e.target.value.trim().length > 20) receive(e.target.value);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nom') e.target.blur(); });
+/* Le clavier recouvre le bas de l'écran : on remonte le champ */
+document.addEventListener('focusin', e => { const i = e.target.closest && e.target.closest('.in'); if (i && e.target.matches('#nom,#recu')) { i.style.paddingBottom = '70vh'; i.scrollTop += e.target.getBoundingClientRect().top - i.getBoundingClientRect().top - 60; } });
+document.addEventListener('focusout', e => { const i = e.target.closest && e.target.closest('.in'); if (i) i.style.paddingBottom = ''; });
 
 /* --- Battement : chrono chaque seconde, données toutes les 15 s pendant un match --- */
 let nextPoll = 0;
