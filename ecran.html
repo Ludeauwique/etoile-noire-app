@@ -19,7 +19,7 @@ p{margin:0}.mute{color:var(--mute)}.small{font-size:14px}.r{text-align:right}
 .ico{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
 .ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.ico:disabled{opacity:.25}
 .say{padding:14px 12px 2px}.say p{color:var(--mute);margin-top:2px}.board+.say h1{font-size:23px;font-weight:500}
-nav{position:absolute;left:24px;right:24px;bottom:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--nav);color:#fff;border-radius:32px;padding:6px;font-size:14px;z-index:4}
+nav{position:absolute;left:12px;right:12px;bottom:16px;display:grid;grid-template-columns:repeat(5,auto);background:var(--nav);color:#fff;border-radius:32px;padding:6px;font-size:14px;z-index:4}
 nav button{height:50px;border-radius:26px;text-align:center}
 nav button[aria-current=true]{background:var(--club);color:var(--onclub);font-weight:600}
 body::after{content:"";position:absolute;left:0;right:0;bottom:0;height:104px;background:linear-gradient(transparent,var(--bg) 62%);pointer-events:none;z-index:3}
@@ -99,6 +99,13 @@ td.f{font-weight:600;font-size:17px}tr.us td{background:var(--club);color:var(--
 .quad{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 10px;text-align:center}.quad b{display:block;font-size:25px;line-height:1.2;font-weight:500}.quad span{font-size:14px;color:var(--mute)}.quad div+div{border-left:1px solid var(--rule)}
 .story{padding:16px 20px;line-height:1.45}
 td.tl button>span:last-child{line-height:1.2}
+/* Pari */
+.bet{padding:12px 12px 18px;gap:16px;margin-top:14px}.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pick button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:116px;padding:12px 8px;border-radius:16px;background:#1D1F23;text-align:center;font-size:17px;font-weight:600;line-height:1.2}
+.pick button[aria-pressed=true]{background:#FFCB05;color:#15171A}.pick .logo i{background:#3A3D42;color:#fff}
+.bet .sc{grid-template-columns:108px 1fr 108px;row-gap:14px;justify-items:center}.bet .num{height:94px;display:grid;place-items:center}
+.bet .st{white-space:normal;text-align:center;display:block;line-height:1.3}
+.step{display:flex;gap:8px}.step button{width:50px;height:50px;border-radius:50%;background:#2A2D32;display:grid;place-items:center;font-size:27px;line-height:1}.step button:disabled{opacity:.35}
 /* Page de chargement */
 .splash{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;transition:opacity .24s}.splash.out{opacity:0;pointer-events:none}
 .splash .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;width:100%;padding:0 48px}
@@ -306,7 +313,13 @@ const Hk = (() => {
     return Object.values(m);
   }
   const lastName = n => { const w = (n || '').split(' '); const up = w.filter(x => x === x.toUpperCase()); return up.length ? up.join(' ') : w[0] || ''; };
-  return { TEAM, epoch, fmt, season, nice, match, list, round, result, record, form, streak, standings, digest, period, status, box, slim, cumulate, lastName };
+  /* --- Paris sans argent : w = 'h' ou 'a' (vainqueur), s = score parié, r = résultat --- */
+  const winner = s => !s || s[0] === s[1] ? '' : s[0] > s[1] ? 'h' : 'a';
+  const betPts = b => !b.r ? null : winner(b.s) && b.s[0] === b.r[0] && b.s[1] === b.r[1] ? 3 : b.w === winner(b.r) ? 1 : 0;
+  /* Change le score d'une équipe ; 0 – 0 revient à parier sur le vainqueur seul */
+  function betStep(b, side, d) { const s = b.s ? [...b.s] : [0, 0], i = side === 'h' ? 0 : 1; s[i] = Math.min(15, Math.max(0, s[i] + d)); b.s = s[0] || s[1] ? s : null; b.w = winner(b.s) || b.w || side; return b; }
+  function betPick(b, side) { b.w = side; if (winner(b.s) && winner(b.s) !== side) b.s = [b.s[1], b.s[0]]; return b; }
+  return { winner, betPts, betStep, betPick, TEAM, epoch, fmt, season, nice, match, list, round, result, record, form, streak, standings, digest, period, status, box, slim, cumulate, lastName };
 })();
 if (typeof module !== 'undefined') module.exports = Hk;
 </script><script>/* Fiches de l'effectif 2026-2027 de Strasbourg. Relevé le 30/12/2026 : EliteProspects (tailles, poids, naissance, matchs), Hockey Hebdo (parcours).
@@ -400,7 +413,7 @@ async function refresh(force) {
     for (const id of w.ids) { try { extra = extra.concat(Hk.list(await Net.get('get_rencontres&competition_id=' + id + '&equipe_id=' + w.team + '&par_page=100', 600e3)).map(thin)); } catch (e) { } }
     const mine = S.all.filter(m => m.h.id === w.team || m.a.id === w.team), seen = new Set(mine.map(m => m.id));
     S.team = mine.concat(extra.filter(m => !seen.has(m.id) && (m.h.id === w.team || m.a.id === w.team) && seen.add(m.id))).sort((a, b) => (a.t || 9e15) - (b.t || 9e15));
-    store.set('team', S.team); pushSchedule();
+    store.set('team', S.team); pushSchedule(); settle();
     S.at = now(); S.err = '';
   } catch (e) { S.err = e.message; }
   S.busy = false; render(true);
@@ -421,7 +434,7 @@ async function loadLive(id, maxAge = 8000) {
   const j = await Net.get('live_rencontre_maj&rencontre_id=' + id, maxAge), d = Hk.digest(j);
   if (!d) throw new Error('La feuille de match n’est pas encore disponible.');
   S.live[id] = d; S.liveAt[id] = now(); keepPhotos(d);
-  const m = byId(id); if (m && d.started) { m.sh = d.sh; m.sa = d.sa; m.st = d.done ? 'fini' : 'direct'; if (d.done) m.par = d.tab.length ? 'TAB' : d.ot ? 'PRL' : 'S'; }
+  const m = byId(id); if (m && d.started) { m.sh = d.sh; m.sa = d.sa; m.st = d.done ? 'fini' : 'direct'; if (d.done) { m.par = d.tab.length ? 'TAB' : d.ot ? 'PRL' : 'S'; settle(); } }
   return d;
 }
 /* Résultats de la journée en cours : léger et mis en cache 30 s par la FFHG */
@@ -492,6 +505,31 @@ function board(m, d) {
   }
   return `<div class="board"><div class="nm"><button data-act="team" data-id="${m.h.id}">${esc(m.h.nom)}</button><button data-act="team" data-id="${m.a.id}">${esc(m.a.nom)}</button></div><div class="sc">${sc(sh)}<div class="mid">${mid}</div>${sc(sa)}</div>${pen}</div>`;
 }
+/* --- Paris sans argent : gardés dans le téléphone, avec les réglages --- */
+const bets = () => S.set.paris = S.set.paris || {};
+const saveBets = () => N.saveSettings(JSON.stringify(S.set));
+const canBet = m => m.st === 'avenir' && !!m.t && now() < m.t;
+const usSide = b => b.h.id === US() ? 'h' : 'a';
+const betScore = (b, side) => Hk.winner(b.s) ? (side === 'h' ? b.s[0] + ' – ' + b.s[1] : b.s[1] + ' – ' + b.s[0]) : '';
+const betText = b => 'victoire ' + de(b[b.w].nom) + (betScore(b, b.w) ? ', ' + betScore(b, b.w) : '');
+const points = n => n > 0 ? '+' + pls(n, 'point') : '0 point';
+function changeBet(id, f) {
+  const m = byId(id); if (!m || !canBet(m)) return render(true);
+  const side = t => ({ id: t.id, nom: t.nom, abr: t.abr, logo: t.logo }), b = f(bets()[id] || { id, w: '', s: null });
+  if (b) bets()[id] = { ...b, t: m.t, h: side(m.h), a: side(m.a) }; else delete bets()[id];
+  S.pari = id; saveBets(); render(true);
+}
+/* Compare les paris aux résultats officiels, y compris si la FFHG corrige un score */
+function settle() {
+  let n = 0; Object.values(bets()).forEach(b => { const m = byId(b.id); if (m && m.st === 'fini' && (!b.r || b.r[0] !== m.sh || b.r[1] !== m.sa)) { b.r = [m.sh, m.sa]; b.t = m.t || b.t; n++; } });
+  if (n) saveBets();
+}
+function betNow(b, m) {
+  const p = Hk.betPts(b); if (p !== null) return points(p); if (canBet(m)) return 'Modifier'; if (m.st === 'reporte') return 'Match reporté'; if (m.st !== 'direct') return 'En attente';
+  const p2 = Hk.betPts({ ...b, r: [m.sh, m.sa] }); return p2 === 3 ? 'Score exact pour l’instant' : p2 ? 'Gagnant pour l’instant' : m.sh === m.sa ? 'Égalité pour l’instant' : 'Perdant pour l’instant';
+}
+const betLine = m => { const b = bets()[m.id]; return b ? `<div class="card"><button class="set" data-act="tab" data-k="pari"><span>Votre pari<small>${esc(cap(betText(b)))}</small></span><span>${betNow(b, m)}</span></button></div>` : ''; };
+
 /* Tableau réduit, visible quand on fait défiler */
 function mini(m, d) {
   if (!d || !d.started) return ''; const g = Math.max(d.sh, d.sa) > 9 ? '88' : '8', b = Hk.box(d, now()).act.sort((x, y) => x.left - y.left)[0];
@@ -564,7 +602,7 @@ function preview(m) {
 }
 function vMatch(m, page) {
   const d = S.live[m.id], on = isOn(m) || (d && d.live), st = d && d.started, us = mine(m); let s = page ? mini(m, d) : '';
-  s += board(m, d) + phrase(m, d);
+  s += board(m, d) + phrase(m, d) + betLine(m);
   if (st && d.live) s += `<div class="note koc" style="padding-top:4px" data-age="${m.id}"></div>`;
   if (st) s += stats(m, d) + line(m, d) + feed(m, d) + lineups(m, d);
   else {
@@ -593,6 +631,33 @@ function tMatch() {
   const d = S.live[m.id], live = d && d.live; let s = mini(m, d) + top_(live ? 'En direct' : m.st === 'fini' ? 'Match terminé' : m.t && m.t > now() ? `Prochain match <span data-in="${m.t}">${when(m.t)}</span>` : 'Match du jour') + majCard() + vMatch(m);
   const last = [...S.team].reverse().find(x => x.st === 'fini' && x.id !== m.id), nx = S.team.find(x => x.st === 'avenir' && x.t > now() && x.id !== m.id);
   if (nx) s += `<h2>${m.st === 'avenir' && !live ? 'Match suivant' : 'Prochain match'}</h2><div class="card">${rowMatch(nx)}</div>`; if (last && m.st !== 'fini') s += `<h2>Dernier résultat</h2><div class="card">${rowMatch(last)}</div>`; return s;
+}
+function betBoard(m, b) {
+  const s = b && b.s, big = s && Math.max(...s) > 9, z = big ? 58 : 94, tie = s && !Hk.winner(s), pick = k => `<button data-act="pariWin" data-id="${m.id}" data-k="${k}" aria-pressed="${!!b && b.w === k}">${logo(m[k], 46)}<span>${esc(m[k].nom)}</span></button>`;
+  const num = i => `<div class="num">${led(s ? s[i] : '', big ? '88' : '8', z, 'y')}</div>`, step = (k, i) => `<div class="step"><button data-act="pariPt" data-id="${m.id}" data-k="${k}" data-d="-1" ${s && s[i] > 0 ? '' : 'disabled'} aria-label="Un but de moins pour ${esc(m[k].nom)}">−</button><button data-act="pariPt" data-id="${m.id}" data-k="${k}" data-d="1" ${s && s[i] > 14 ? 'disabled' : ''} aria-label="Un but de plus pour ${esc(m[k].nom)}">+</button></div>`;
+  return `<div class="board bet"><div class="pick" role="group" aria-label="Vainqueur">${pick('h')}${pick('a')}</div><div class="sc">${num(0)}<div class="st">${tie ? 'Match nul<br>impossible' : s ? 'Score exact' : 'Score exact<br>si vous voulez'}</div>${num(1)}${step('h', 0)}<span></span>${step('a', 1)}</div></div>`;
+}
+function betRow(b, m) {
+  const k = usSide(b), o = k === 'h' ? b.a : b.h, p = Hk.betPts(b), r = b.r || (m && m.st === 'direct' ? [m.sh, m.sa] : null), sc = r && (k === 'h' ? r[0] + ' – ' + r[1] : r[1] + ' – ' + r[0]);
+  return `<button class="row" data-act="match" data-id="${b.id}"><span class="d">${Hk.fmt.day(b.t).split(' ')[1]}</span>${logo(o, 34)}<span><b>${esc(o.nom)}</b><small>Pari : ${b.w === k ? 'victoire' : 'défaite'} ${betScore(b, k).replace(/ /g, ' ')}</small></span><span class="r">${sc ? (b.r ? `<span class="pill ${Hk.winner(b.r) === k ? 'y' : 'l'}">${sc}</span>` : `<b class="live">${sc}</b>`) : ''}<small class="${p ? 'okc' : ''}">${b.r ? points(p) : betNow(b, m || { st: '' })}</small></span></button>`;
+}
+function tPari() {
+  const id = US(), l = S.team.filter(canBet), m = l.find(x => x.id === S.pari) || l[0], all = Object.values(bets()), done = all.filter(b => b.r).sort((x, y) => y.t - x.t), run = all.filter(b => { const x = byId(b.id); return x && x.st !== 'reporte' && !canBet(x) && now() < b.t + 36 * 3600e3; });
+  let s = top_(m ? `${m === l[0] ? 'Prochain match' : 'Match'} <span data-in="${m.t}">${when(m.t)}</span>` : 'Pari');
+  if (run.length) s += `<h2>${run.some(b => !b.r) ? 'Pari en cours' : 'Dernier pari'}</h2><div class="card">${run.map(b => betRow(b, byId(b.id))).join('')}</div>`;
+  if (m) {
+    const b = bets()[m.id], tie = b && b.s && !Hk.winner(b.s), home = m.h.id === id, o = home ? m.a : m.h;
+    s += say(b ? 'Votre pari : ' + esc(betText(b)) : 'Qui va gagner ?', `${home ? `Strasbourg reçoit ${esc(o.nom)}` : `Strasbourg joue ${esc(chez(o.nom))}`}<br>${cap(Hk.fmt.dayLong(m.t))}, ${Hk.fmt.hour(m.t)}`) + betBoard(m, b);
+    s += b ? `<p class="note">${tie ? 'Vainqueur enregistré. Le score comptera quand une équipe sera devant.' : 'Pari enregistré. Vous pouvez le changer jusqu’au début du match.'}</p><button class="btn" data-act="pariNon" data-id="${m.id}">Retirer ce pari</button>` : '<p class="note">Touchez l’équipe que vous voyez gagner. Bon vainqueur : 1 point. Score exact : 3 points.</p>';
+    const next = l.filter(x => x !== m), n = S.pariAll ? next.length : 3;
+    if (next.length) s += `<h2>Autres matchs</h2><div class="card">${next.slice(0, n).map(x => { const h = x.h.id === id, o2 = h ? x.a : x.h, v = bets()[x.id], k = h ? 'h' : 'a'; return `<button class="row" data-act="pariSel" data-id="${x.id}"><span class="d">${Hk.fmt.day(x.t).split(' ')[1]}</span>${logo(o2, 34)}<span><b>${esc(o2.nom)}</b><small>${Hk.fmt.month(x.t).split(' ')[0]}, ${h ? 'domicile' : 'extérieur'}</small></span><span class="r">${v ? `<span class="pill ${v.w === k ? 'y' : 'l'}">${betScore(v, k) || (v.w === k ? 'Victoire' : 'Défaite')}</span>` : 'Parier'}</span></button>`; }).join('')}</div>${next.length > 3 ? `<button class="btn" data-act="pariTous">${S.pariAll ? 'Masquer les matchs suivants' : 'Voir les ' + (next.length - 3) + ' matchs suivants'}</button>` : ''}`;
+  } else s += say('Aucun match à venir', 'Les paris rouvriront dès que la FFHG publiera de nouvelles dates.');
+  if (done.length) {
+    const pt = done.map(Hk.betPts), box = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+    s += `<h2>Votre bilan</h2><div class="card quad">${box(sum(pt), sum(pt) > 1 ? 'Points' : 'Point')}${box(pt.filter(x => x).length + ' sur ' + pt.length, 'Bon vainqueur')}${box(pt.filter(x => x === 3).length, 'Score exact')}</div>`; let mo = '';
+    done.forEach(b => { const k = Hk.fmt.month(b.t); if (k !== mo) { s += (mo ? '</div>' : '') + `<h2>${k}</h2><div class="card">`; mo = k; } s += betRow(b); }); s += '</div>';
+  }
+  return s + '<p class="note">Juste pour le plaisir, sans argent. La prolongation et les tirs au but comptent dans le score final. Le score de Strasbourg est affiché en premier dans les listes.</p>';
 }
 function months(l) { let out = '', mo = ''; l.forEach(m => { const k = m.t ? Hk.fmt.month(m.t) : 'Date à définir'; if (k !== mo) { out += (mo ? '</div>' : '') + `<h2>${k}</h2><div class="card">`; mo = k; } out += rowMatch(m); }); return out + (mo ? '</div>' : ''); }
 function tCal() {
@@ -716,7 +781,7 @@ const Splash = {
 };
 
 /* --- Affichage --- */
-const VIEW = { match: tMatch, cal: tCal, d1: tD1, joueurs: tPlayers };
+const VIEW = { match: tMatch, cal: tCal, d1: tD1, joueurs: tPlayers, pari: tPari };
 const fresh = () => S.busy ? 'Mise à jour…' : S.at ? 'Données de ' + Hk.fmt.hour(S.at) + '. Actualiser' : 'Actualiser';
 function paintFresh() { const f = $('#fresh'); if (f) f.textContent = fresh(); }
 const shade = el => el.classList.toggle('down', el.scrollTop > (el.querySelector('.board') ? el.querySelector('.board').offsetTop + el.querySelector('.board').offsetHeight - 40 : 1e9));
@@ -745,7 +810,8 @@ async function loadOthers() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const { act, k, id } = b.dataset;
   const A = {
-    tab() { S.tab = k; S.stack = []; render(); if (k === 'joueurs' && US()) loadSheets(US()); if (k === 'd1') loadRank().catch(() => { }); if (k === 'match') tick(true); },
+    tab() { S.tab = k; S.stack = []; render(); if (k === 'joueurs' && US()) loadSheets(US()); if (k === 'd1') loadRank().catch(() => { }); if (k === 'match' || k === 'pari') tick(true); },
+    pariWin() { changeBet(+id, b2 => Hk.betPick(b2, k)); }, pariPt() { changeBet(+id, b2 => Hk.betStep(b2, k, +b.dataset.d)); }, pariNon() { changeBet(+id, () => null); }, pariSel() { S.pari = +id; render(); }, pariTous() { S.pariAll = !S.pariAll; render(true); },
     settings() { push('set', 0); }, back() { window.__back(); }, match() { push('match', +id); }, team() { +id && push('team', +id); },
     filt() { S.filt = k; render(true); }, jou() { S.jou = k; render(true); }, player() { push('player', +id, +b.dataset.t); }, majGo() { b.disabled = true; N.installUpdate(); }, majVoir() { S.maj = 'Vérification…'; render(true); N.checkUpdate(); }, theme() { S.set.theme = k; N.saveSettings(JSON.stringify(S.set)); theme(); render(true); }, past() { S.past = !S.past; render(true); }, more() { S.more = !S.more; render(true); }, ev() { S.ev = k; render(true); }, side() { S.side[b.dataset.m] = k; render(true); }, d1() { S.d1 = k; render(); if (k === 'res') loadRound().then(() => render(true)).catch(() => { }); },
     round() { S.round = +k; render(); loadRound().then(() => render(true)).catch(() => { }); }, sort() { S.sort[b.dataset.t] = k; render(true); }, sheets() { S.load['e' + id] = ''; loadSheets(+id); render(true); },
@@ -765,7 +831,7 @@ async function tick(force) {
   document.querySelectorAll('[data-per]').forEach(e => { const d = S.live[e.dataset.per]; if (d) e.textContent = short(d); });
   document.querySelectorAll('[data-age]').forEach(e => { const s = Math.round((now() - S.liveAt[e.dataset.age]) / 1000); e.textContent = s > 45 ? 'Dernière donnée reçue il y a ' + (s > 90 ? Math.round(s / 60) + ' min' : s + ' s') : ''; });
   document.querySelectorAll('[data-in]').forEach(e => { e.textContent = when(+e.dataset.in); });
-  const p = S.stack[S.stack.length - 1], m = p ? (p.k === 'match' ? byId(p.id) : null) : S.tab === 'match' ? focus() : null, d = m && S.live[m.id];
+  const p = S.stack[S.stack.length - 1], m = p ? (p.k === 'match' ? byId(p.id) : null) : S.tab === 'match' || S.tab === 'pari' ? focus() : null, d = m && S.live[m.id];
   if (d && d.live) { let gone = false; document.querySelectorAll('[data-left]').forEach(e => { const l = +e.dataset.left - d.clock(now()); if (l <= 0) gone = true; e.textContent = ms(l); }); if (gone) render(true); }
   if (!force && now() < nextPoll) return;
   if (m && (isOn(m) || (m.st === 'fini' && !d))) {
@@ -774,7 +840,7 @@ async function tick(force) {
   } else if (!p && S.tab === 'd1' && S.d1 === 'res' && S.all.some(x => x.st === 'direct' || (x.st === 'avenir' && x.t && now() > x.t && now() < x.t + 4 * 3600e3))) { nextPoll = now() + 40e3; try { await loadRound(); render(true); } catch (e) { } }
   else nextPoll = now() + 5e3;
 }
-document.body.innerHTML = `<main></main><nav>${[['match', 'Match'], ['cal', 'Calendrier'], ['d1', 'Division 1'], ['joueurs', 'Joueurs']].map(([k, t]) => `<button data-act="tab" data-k="${k}">${t}</button>`).join('')}</nav>`;
+document.body.innerHTML = `<main></main><nav>${[['match', 'Match'], ['cal', 'Calendrier'], ['d1', 'Division 1'], ['joueurs', 'Joueurs'], ['pari', 'Pari']].map(([k, t]) => `<button data-act="tab" data-k="${k}">${t}</button>`).join('')}</nav>`;
 document.addEventListener('scroll', e => { if (e.target.matches && e.target.matches('main,.in')) shade(e.target); }, true);
 try { Object.keys(localStorage).filter(k => k.startsWith('f_')).forEach(k => localStorage.removeItem(k)); } catch (e) { }
 S.set = JSON.parse(N.settings()); theme(); render(); Splash.show(); if (N.ready) N.ready(); refresh().then(() => { tick(true); Splash.hide(); }); setInterval(tick, 1000); setInterval(() => { if (!document.hidden && now() - S.at > 10 * 60e3) refresh(); }, 60e3);
