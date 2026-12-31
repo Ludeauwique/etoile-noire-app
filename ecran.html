@@ -108,6 +108,10 @@ td.tl button>span:last-child{line-height:1.2}
 .step{display:flex;gap:8px}.step button{width:50px;height:50px;border-radius:50%;background:#2A2D32;display:grid;place-items:center;font-size:27px;line-height:1}.step button:disabled{opacity:.35}
 .field{padding:0}.field input,.field textarea,.brut{display:block;width:100%;font:inherit;color:inherit;background:none;border:0;padding:15px 20px;border-radius:26px;resize:none}.field input::placeholder,.field textarea::placeholder{color:var(--mute);opacity:1}.field :focus-visible{outline:3px solid var(--club);outline-offset:-3px}
 .brut{background:var(--card);color:var(--ink);margin-top:10px;font-size:13px}.hit{min-height:44px;padding:0 4px}
+/* Nouveautés */
+.nv{padding:14px 0}.nv+.nv{border-top:1px solid var(--rule)}.nv b{font-weight:600;display:block}.nv small{display:block;color:var(--mute);font-size:15px}.nv ul{margin:6px 0 0;padding-left:20px}.nv li+li{margin-top:4px}
+.pop{position:fixed;inset:0;z-index:15;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:24px}
+.box{width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;background:var(--card);border-radius:28px;padding:22px 20px 20px;outline:0}.box h1{font-size:26px;font-weight:500;padding:0 4px 4px}.box .lst{overflow:auto;padding:0 4px}.box .btn{flex:none}.box .btn:not(.main){background:var(--soft)}
 /* Page de chargement */
 .splash{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;transition:opacity .24s}.splash.out{opacity:0;pointer-events:none}
 .splash .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;width:100%;padding:0 48px}
@@ -379,6 +383,19 @@ const BIO = {
 const bioKey = n => String(n || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase();
 const bio = n => BIO[bioKey(n)] || null;
 if (typeof module !== 'undefined') module.exports = { BIO, bioKey, bio };
+</script><script>/* Nouveautés, de la plus récente à la plus ancienne. À chaque mise à jour : ajouter une entrée en haut avec un n plus grand.
+   si : condition d'affichage, pour une fonction Android absente des anciennes versions de l'application. */
+const NEWS = [
+  { n: 9, quand: '31 décembre 2026', version: '1.4', titre: 'Matchs dans votre agenda', si: () => typeof N.addCalendar === 'function', l: ['Un bouton « Ajouter à l’agenda » sur la fiche des matchs à venir. Ouvrez un match depuis le calendrier pour le trouver.'] },
+  { n: 8, quand: '31 décembre 2026', titre: 'Nouveautés des mises à jour', l: ['Ce qui change s’affiche une seule fois, à la première ouverture après une mise à jour.', 'Tout reste lisible dans Réglages, puis Nouveautés.'] },
+  { n: 7, quand: '30 décembre 2026', titre: 'Paris entre proches', l: ['Échangez vos paris par message, WhatsApp ou SMS.', 'Le pari de l’autre reste caché jusqu’au début du match.', 'Le classement se calcule tout seul.'] },
+  { n: 6, quand: '30 décembre 2026', titre: 'Onglet Pari', l: ['Pariez sans argent sur le vainqueur et le score des matchs de Strasbourg.', 'Bon vainqueur : 1 point. Score exact : 3 points.'] },
+  { n: 5, quand: '30 décembre 2026', titre: 'Page de chargement', l: ['Le logo et une barre de chargement à l’ouverture.'] },
+  { n: 4, quand: '30 décembre 2026', version: '1.3', titre: 'Mises à jour intégrées', l: ['L’application reçoit ses mises à jour toute seule.'] },
+  { n: 3, version: '1.2', titre: 'Fiches des joueurs', l: ['Photo, taille, poids et parcours des joueurs de Strasbourg.', 'Mode clair ou sombre au choix.'] },
+  { n: 2, version: '1.1', titre: 'Nouveau design', l: ['Score façon tableau lumineux et statistiques en barres.'] },
+  { n: 1, version: '1.0', titre: 'Première version', l: ['Calendrier, direct, pénalités, Division 1 et notifications.'] }
+];
 </script><script>/* Écrans */
 const API = 'https://www.hockeyfrance.com/competitions/wp-admin/admin-ajax.php?action=';
 const SITE = 'https://www.hockeyfrance.com/competitions/';
@@ -677,6 +694,7 @@ function preview(m) {
 function vMatch(m, page) {
   const d = S.live[m.id], on = isOn(m) || (d && d.live), st = d && d.started, us = mine(m); let s = page ? mini(m, d) : '';
   s += board(m, d) + phrase(m, d) + betLine(m);
+  if (page && m.st === 'avenir' && m.t > now() && N.addCalendar) s += `<button class="btn" data-act="agenda" data-id="${m.id}">Ajouter à l’agenda</button>`;
   if (st && d.live) s += `<div class="note koc" style="padding-top:4px" data-age="${m.id}"></div>`;
   if (st) s += stats(m, d) + line(m, d) + feed(m, d) + lineups(m, d);
   else {
@@ -835,9 +853,22 @@ function vSettings() {
   return `<h2>Apparence</h2><div class="seg" style="padding-top:0">${th('auto', 'Automatique')}${th('clair', 'Clair')}${th('sombre', 'Sombre')}</div><p class="note" style="padding-top:8px">Automatique suit le réglage du téléphone.</p><h2>Notifications des matchs de Strasbourg</h2><div class="card">${sw('auto', 'Suivi automatique', 'Démarre seul avant le match, même application fermée')}${sw('goalUs', 'Buts de Strasbourg')}${sw('goalOpp', 'Buts de l’adversaire')}${sw('pen', 'Pénalités')}${sw('per', 'Début, fin de période et résultat')}<button class="set" data-act="lead"><span>Rappel avant le match</span><b>${c.lead ? (c.lead < 60 ? c.lead + ' min' : c.lead / 60 + ' h') + ' avant' : 'Aucun'}</b></button></div>
   <h2>Autorisations du téléphone</h2><div class="card">${perm(st.notif, 'Notifications', 'pNotif', 'Indispensable pour les alertes')}${perm(st.battery, 'Batterie sans restriction', 'pBatt', 'Évite que Samsung coupe le suivi écran éteint')}${perm(st.exact, 'Alarmes précises', 'pExact', 'Lance le suivi à la bonne heure')}</div><button class="btn" data-act="testN">Envoyer une notification d’essai</button>
   <h2>Suivre un autre match</h2>${S.others ? byDay(S.others) || '<div class="card empty">Aucun match de Ligue Magnus ou de D1 dans les trois prochains jours.</div>' : '<div class="card empty">Pour vérifier le direct avant le prochain match de Strasbourg, ouvrez un match puis demandez ses notifications.</div><button class="btn" data-act="others">Voir les matchs de Ligue Magnus et de D1</button>'}
-  <h2>Mises à jour</h2>${majCard()}<div class="card"><button class="set" data-act="majVoir"><span>Vérifier maintenant<small>${esc(S.maj || (up.nom ? '' : up.etat) || (up.vue ? 'Dernière vérification ' + (Hk.fmt.key(up.vue) === Hk.fmt.key(now()) ? 'aujourd’hui' : 'le ' + Hk.fmt.dayLong(up.vue)) + ' à ' + Hk.fmt.hour(up.vue) : 'Pas encore vérifié'))}</small></span><span class="mute">${esc(st.version || '')}</span></button></div>
+  <h2>Mises à jour</h2>${majCard()}<div class="card"><button class="set" data-act="majVoir"><span>Vérifier maintenant<small>${esc(S.maj || (up.nom ? '' : up.etat) || (up.vue ? 'Dernière vérification ' + (Hk.fmt.key(up.vue) === Hk.fmt.key(now()) ? 'aujourd’hui' : 'le ' + Hk.fmt.dayLong(up.vue)) + ' à ' + Hk.fmt.hour(up.vue) : 'Pas encore vérifié'))}</small></span><span class="mute">${esc(st.version || '')}</span></button><button class="set" data-act="news"><span>Nouveautés<small>Ce qui a changé à chaque mise à jour</small></span><span class="mute">Voir</span></button></div>
   <h2>Journal du suivi</h2><div class="card log">Prochain démarrage : ${st.next ? esc(Hk.fmt.dayLong(st.next)) + ' à ' + Hk.fmt.hour(st.next) : 'aucun programmé'}\n\n${esc(st.log || 'Vide pour le moment.')}</div>
   <p class="note">Application personnelle non officielle. Données publiques de la Fédération française de hockey sur glace (hockeyfrance.com, hockeynet.fr). Tailles, poids et parcours des joueurs : EliteProspects et Hockey Hebdo. Version ${esc(st.version || '')}, écrans ${esc(up.ecran || '')}.</p>`;
+}
+
+/* --- Nouveautés : page dans les réglages et fenêtre au premier démarrage après une mise à jour --- */
+const newsList = () => NEWS.filter(x => !x.si || x.si());
+const newsItem = x => `<div class="nv"><b>${esc(x.titre)}</b><small>${[x.version && 'Version ' + x.version, x.quand].filter(Boolean).join(', ')}</small><ul>${x.l.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`;
+const vNews = () => `<div class="card" style="margin-top:6px">${newsList().map(newsItem).join('')}</div>`;
+function closeNews() { const p = $('.pop'); if (!p) return false; p.remove(); return true; }
+function showNews(known) {
+  const l = newsList(), last = l[0].n, seen = S.set.vu || (known ? 7 : last), fresh_ = l.filter(x => x.n > seen);
+  if (!(S.set.vu >= last)) { S.set.vu = last; N.saveSettings(JSON.stringify(S.set)); }
+  if (!fresh_.length) return;
+  const el = document.createElement('div'); el.className = 'pop'; el.innerHTML = `<div class="box" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="popT"><h1 id="popT">Nouveautés</h1><div class="lst">${fresh_.slice(0, 3).map(newsItem).join('')}</div><button class="btn main" data-act="newsOk">C’est compris</button>${fresh_.length > 3 ? '<button class="btn" data-act="news">Voir toutes les nouveautés</button>' : ''}</div>`;
+  el.addEventListener('click', e => { if (e.target === el) closeNews(); }); document.body.append(el); el.querySelector('.box').focus({ preventScroll: true });
 }
 
 /* --- Page de chargement : la barre suit la vraie lecture des données --- */
@@ -852,7 +883,7 @@ const Splash = {
   step() { if (!this.el) return; this.p = Math.min(this.goal, this.p + (this.goal - this.p > 25 ? 5 : 2.5)); const n = Math.round(this.p / 5), b = this.el.querySelector('.ledbar'); b.setAttribute('aria-valuenow', Math.round(this.p)); [...b.children].forEach((x, i) => x.classList.toggle('on', i < n)); while (this.txt.length && this.txt[0][0] <= this.p) this.el.querySelector('p').textContent = this.txt.shift()[1]; if (this.end && this.p >= 100 && performance.now() - this.t0 > 1500) { this.end = false; setTimeout(() => this.close(), 220); } },
   to(p, txt) { if (!this.el || p <= this.goal) return; this.txt.push([p === 100 ? 100 : this.goal, txt]); this.goal = p; },
   hide() { if (!this.el) return; this.to(100, 'C’est prêt'); this.end = true; },
-  close() { clearInterval(this.timer); const el = this.el; if (!el) return; this.el = null; el.classList.add('out'); setTimeout(() => el.remove(), 260); }
+  close(quick) { clearInterval(this.timer); const el = this.el; if (!el) return; this.el = null; if (this.then && !quick) this.then(); el.classList.add('out'); setTimeout(() => el.remove(), 260); }
 };
 
 /* --- Affichage --- */
@@ -869,13 +900,13 @@ function render(keep) {
   const same = el && keep && el.dataset.id === p.k + p.id, y = same ? el.querySelector('.in').scrollTop : 0, sx = same ? [...el.querySelectorAll('.scroll')].map(x => x.scrollLeft) : []; if (!el) { el = document.createElement('div'); el.className = 'page'; document.body.append(el); }
   if (same && document.activeElement && el.contains(document.activeElement) && document.activeElement.matches('input,textarea')) return; // ne pas interrompre une saisie
   el.dataset.id = p.k + p.id; const mm = p.k === 'match' && byId(p.id), d = mm && S.live[mm.id];
-  el.innerHTML = `<div class="top"><button class="ico" data-act="back" aria-label="Retour">${ico('back')}</button><b>${p.k === 'set' ? 'Réglages' : p.k === 'amis' ? 'Comparer nos paris' : p.k === 'team' ? 'Fiche équipe' : p.k === 'player' ? 'Fiche joueur' : d && d.live ? 'En direct' : 'Match'}</b></div><div class="in">${p.k === 'set' ? vSettings() : p.k === 'amis' ? vPals() : p.k === 'team' ? vTeam(p.id) : p.k === 'player' ? vPlayer(p.id, p.team) : mm ? vMatch(mm, true) : '<div class="card empty">Match introuvable.</div>'}</div>`;
+  el.innerHTML = `<div class="top"><button class="ico" data-act="back" aria-label="Retour">${ico('back')}</button><b>${p.k === 'set' ? 'Réglages' : p.k === 'amis' ? 'Comparer nos paris' : p.k === 'news' ? 'Nouveautés' : p.k === 'team' ? 'Fiche équipe' : p.k === 'player' ? 'Fiche joueur' : d && d.live ? 'En direct' : 'Match'}</b></div><div class="in">${p.k === 'set' ? vSettings() : p.k === 'amis' ? vPals() : p.k === 'news' ? vNews() : p.k === 'team' ? vTeam(p.id) : p.k === 'player' ? vPlayer(p.id, p.team) : mm ? vMatch(mm, true) : '<div class="card empty">Match introuvable.</div>'}</div>`;
   const inn = el.querySelector('.in'); inn.scrollTop = y; inn.querySelectorAll('.scroll').forEach((x, i) => { if (sx[i]) x.scrollLeft = sx[i]; }); shade(inn);
 }
 function push(k, id, team) { S.stack.push({ k, id, team }); render(); if (k === 'match') openMatch(id); if (k === 'team') loadSheets(id); if (k === 'player' && S.all.some(m => m.h.id === team || m.a.id === team)) loadSheets(team); }
 async function openMatch(id) { const m = byId(id); if (!m || (m.st === 'avenir' && !isOn(m))) return; try { await loadLive(id); delete S.load[id]; } catch (e) { S.load[id] = 'ko'; } render(true); }
-window.__back = () => { if (S.stack.length) { S.stack.pop(); render(true); return true; } if (S.tab !== 'match') { S.tab = 'match'; render(); return true; } return false; };
-window.__openMatch = id => { Splash.close(); S.tab = 'match'; S.stack = []; const f = focus(); if (byId(id) && (!f || f.id !== id)) push('match', id); else { render(); f && openMatch(f.id); } };
+window.__back = () => { if (closeNews()) return true; if (S.stack.length) { S.stack.pop(); render(true); return true; } if (S.tab !== 'match') { S.tab = 'match'; render(); return true; } return false; };
+window.__openMatch = id => { Splash.close(true); closeNews(); S.tab = 'match'; S.stack = []; const f = focus(); if (byId(id) && (!f || f.id !== id)) push('match', id); else { render(); f && openMatch(f.id); } };
 window.__resume = () => { S.set = JSON.parse(N.settings()); theme(); render(true); tick(true); if (now() - S.at > 5 * 60e3) refresh(); };
 
 async function loadOthers() {
@@ -888,6 +919,7 @@ document.addEventListener('click', e => {
   const A = {
     tab() { S.tab = k; S.stack = []; render(); if (k === 'joueurs' && US()) loadSheets(US()); if (k === 'd1') loadRank().catch(() => { }); if (k === 'match' || k === 'pari') tick(true); },
     pariWin() { changeBet(+id, b2 => Hk.betPick(b2, k)); }, pariPt() { changeBet(+id, b2 => Hk.betStep(b2, k, +b.dataset.d)); }, pariNon() { changeBet(+id, () => null); }, pariSel() { S.pari = +id; render(); }, amis() { S.copie = S.recu = S.sur = ''; push('amis', 0); }, copier() { sendBets(); }, oublier() { if (S.sur !== id) { S.sur = id; return render(true); } S.sur = ''; delete pals()[id]; saveBets(); render(true); }, pariTous() { S.pariAll = !S.pariAll; render(true); },
+    agenda() { const m = byId(+id); if (m && m.t) N.addCalendar('Hockey : ' + m.h.nom + ' – ' + m.a.nom, m.lieu || '', m.t); }, news() { closeNews(); if ((S.stack[S.stack.length - 1] || {}).k !== 'news') push('news', 0); }, newsOk() { closeNews(); },
     settings() { push('set', 0); }, back() { window.__back(); }, match() { push('match', +id); }, team() { +id && push('team', +id); },
     filt() { S.filt = k; render(true); }, jou() { S.jou = k; render(true); }, player() { push('player', +id, +b.dataset.t); }, majGo() { b.disabled = true; N.installUpdate(); }, majVoir() { S.maj = 'Vérification…'; render(true); N.checkUpdate(); }, theme() { S.set.theme = k; N.saveSettings(JSON.stringify(S.set)); theme(); render(true); }, past() { S.past = !S.past; render(true); }, more() { S.more = !S.more; render(true); }, ev() { S.ev = k; render(true); }, side() { S.side[b.dataset.m] = k; render(true); }, d1() { S.d1 = k; render(); if (k === 'res') loadRound().then(() => render(true)).catch(() => { }); },
     round() { S.round = +k; render(); loadRound().then(() => render(true)).catch(() => { }); }, sort() { S.sort[b.dataset.t] = k; render(true); }, sheets() { S.load['e' + id] = ''; loadSheets(+id); render(true); },
@@ -928,6 +960,6 @@ async function tick(force) {
 document.body.innerHTML = `<main></main><nav>${[['match', 'Match'], ['cal', 'Calendrier'], ['d1', 'Division 1'], ['joueurs', 'Joueurs'], ['pari', 'Pari']].map(([k, t]) => `<button data-act="tab" data-k="${k}">${t}</button>`).join('')}</nav>`;
 document.addEventListener('scroll', e => { if (e.target.matches && e.target.matches('main,.in')) shade(e.target); }, true);
 try { Object.keys(localStorage).filter(k => k.startsWith('f_')).forEach(k => localStorage.removeItem(k)); } catch (e) { }
-S.set = JSON.parse(N.settings()); theme(); render(); Splash.show(); if (N.ready) N.ready(); refresh().then(() => { tick(true); Splash.hide(); }); setInterval(tick, 1000); setInterval(() => { if (!document.hidden && now() - S.at > 10 * 60e3) refresh(); }, 60e3);
+S.set = JSON.parse(N.settings()); theme(); render(); const known = !N.addCalendar || !!(S.team.length || S.set.paris || S.set.vu); Splash.then = () => showNews(known); Splash.show(); if (N.ready) N.ready(); refresh().then(() => { tick(true); Splash.hide(); }); setInterval(tick, 1000); setInterval(() => { if (!document.hidden && now() - S.at > 10 * 60e3) refresh(); }, 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) window.__resume(); });
 </script></body></html>

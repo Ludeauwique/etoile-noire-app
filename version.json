@@ -1,15 +1,15 @@
 {
  "app": {
-  "code": 4,
-  "nom": "1.3",
+  "code": 5,
+  "nom": "1.4",
   "fichier": "EtoileNoire.apk",
-  "sha256": "dddacba2b989d2ae00f9aa6dd8eff1f3ead7c05067c6beb32f648722774b6c85",
-  "notes": "Première version avec mise à jour intégrée."
+  "sha256": "4908ce2487237555b7984b3bd64dbbb90b3ae2736da5333d0e1b384ad15a5007",
+  "notes": "Bouton « Ajouter à l’agenda » sur la fiche des matchs à venir."
  },
  "ecran": {
-  "v": 7,
+  "v": 8,
   "min": 4,
   "fichier": "ecran.html",
-  "sig": "W1p7QZF5myrRp4QNxQxoXUjG7Dl36U4RdZPNIru5xpcImOxlvnWC/JIb28FNYYUKdoylhlP84Y1c+aoLlJ11WCZDCTqdp3GiFtUMcqWP5C2ga+mXvVrrEjM0M6UTx7rnQPu7AlvfWwiXJXtm2Wjurd8iek3Hq7kPQFqliKflQuviZPLEAKY/SjNNa4EzzWIKRTrh8e7/mS+OqvOtbG66nKcrpgaPyjTalagXOslPgwMXn8+s3UgQWqbuz9vS3gCSx3+Kr4gTUfDo11tOpcSOUyqUOOluL682ZLy8/bzby2gV1l8mNgamLLOvJjjlcObXDencSsguZ/sSxq+Yr82xJATinsdXroEHHhpf9KxtQCzkZSQUxnivhOBT7sQmVhUtGtUjDPCwIzCHpJZ9ovKpBPf66I0CHCecyGbn6thfVaBCpRaiv+PSsFHfH7SQpLNf+fZiW2covujhd7hXXsfbcgw2t7X5Z040R43ojw2vhGZIOnMlWP6VZD+YHdsJYIN4"
+  "sig": "gnIXfv7U5oatJe8/102Q8xURXZPZaZZcwc1UMCeGbj6KkoDNZslCLWCWjQ6t1pZ7dZOY/akqH0OtEAc4nmr5rb+G+jH3ImlItufkGPUdVH2jahWggBhiORI4/ZEYVF2mduBsSK0BHEy7Uonm6Dk8yV2X4ABwNzc/N9GRXUPiQpclQVZkCG4YHcuTcGTAVMgYwAaoJp0bHnHLtpN1NmALq7alx8SGTx2bjHLRBrksVjOzkVV6HZh3jihI0ILBmvYXQaWTru8goqJGxpNicxUheKg5lOcyrL8j6I80gKDP9PaDFTQPulLO42VoQaHKz8qoz+oHSHUaTI76zp8TNYlpwI2IIHgEMVxXc7LK+hsyPeBWFK5TcREww/uMYloDEU+pt1ISAvEXvR30Gs6aTVKqTVZLEjB/B6Pno331RzW6yNevBYeSPSgftwcfsgQqNV964CmIWCZD1QUJW70AkaSpiMh8VAAVmZefiZCZKzhki4k6Td3z2jGgQqbPawcP9d+2"
  }
 }
